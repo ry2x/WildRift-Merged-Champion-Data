@@ -67,7 +67,7 @@ async function writeJsonFile(data: MergedChamp[] | EditedHero[], lang: string): 
  */
 async function fetchData<T>(url: string): Promise<AxiosResponse<T>> {
   try {
-    return await axios.get<T>(url);
+    return await axios.get<T>(url, { timeout: 15000 });
   } catch (error) {
     console.error(config.MESSAGE_ERROR.DATA_FETCH, error);
     throw error;
@@ -201,9 +201,6 @@ async function mergingChampionData(
 
 async function main(): Promise<void> {
   try {
-    // Create output directory at the beginning
-    await createOutputDirectory();
-
     // Fetch initial data
     const [ddPatchListResponse, cnChampionResponse] = await Promise.all([
       fetchData<DDPatchList>(config.DD_VERSION_API),
@@ -213,13 +210,17 @@ async function main(): Promise<void> {
     const ddLatestPatch = ddPatchListResponse.data[0];
     const editedCnData = addIdToCnData(cnChampionResponse.data);
 
-    // Process all target languages concurrently
-    const PromiseData = config.TARGET_LANGUAGES.map(async (lang) => {
-      const mergedData = await mergingChampionData(editedCnData, lang, ddLatestPatch);
-      await writeJsonFile(mergedData, lang);
-    });
+    // Fetch and merge all target languages concurrently before writing files
+    const mergedResults = await Promise.all(
+      config.TARGET_LANGUAGES.map(async (lang) => ({
+        lang,
+        data: await mergingChampionData(editedCnData, lang, ddLatestPatch),
+      })),
+    );
 
-    await Promise.all(PromiseData);
+    // Create output directory and write files only after all fetches succeed
+    await createOutputDirectory();
+    await Promise.all(mergedResults.map(({ lang, data }) => writeJsonFile(data, lang)));
 
     console.log(config.MESSAGE_SUCCESS.PROCESS_COMPLETE);
   } catch (error) {

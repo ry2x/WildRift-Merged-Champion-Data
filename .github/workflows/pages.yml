@@ -37,12 +37,30 @@ jobs:
       # Step 3: Run the JavaScript script from dist/ directory (retry up to 3 times)
       - name: Run script
         run: |
+          success=false
           for i in 1 2 3; do
-            node dist/main.js && break || echo "Attempt $i failed, retrying..."
+            if node dist/main.js; then
+              success=true
+              break
+            fi
+            echo "Attempt $i failed, retrying..."
+            sleep 10
           done
+          if [ "$success" != "true" ]; then
+            echo "All attempts failed."
+            exit 1
+          fi
       # Step 4: Push public/ to gh-pages branch and deploy
       - name: Deploy to GitHub Pages
         run: |
+          # Verify generated files exist and are non-empty before touching gh-pages
+          expected_count=$(node -e "console.log(require('./config.json').TARGET_LANGUAGES.length)")
+          actual_count=$(find public -maxdepth 1 -type f -name 'data_*.json' -size +0c 2>/dev/null | wc -l)
+          if [ "$actual_count" -lt "$expected_count" ]; then
+            echo "Expected at least $expected_count non-empty JSON files in public/, found $actual_count. Aborting deploy."
+            exit 1
+          fi
+
           git config user.name "$GITHUB_ACTOR"
           git config user.email "$GITHUB_ACTOR@users.noreply.github.com"
           # Add remote if not exists, otherwise update URL (safe for re-runs)
@@ -52,7 +70,7 @@ jobs:
           # Set up worktree and deploy
           git worktree add ./gh-pages gh-pages || true
           cd gh-pages
-          git rm -r .
+          git rm -rf --ignore-unmatch .
           cp -r ../public/. .
           git add .
           # Check for staged changes before committing
