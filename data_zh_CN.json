@@ -2382,16 +2382,17 @@
       "tank"
     ],
     "type": "怒气",
-    "hero_id": 0,
-    "is_wr": false,
+    "hero_id": 10145,
+    "is_wr": true,
     "lanes": [
-      "jungle"
+      "jungle",
+      "top"
     ],
     "is_free": false,
-    "difficult": 0,
-    "damage": 0,
-    "survive": 0,
-    "utility": 0
+    "difficult": 2,
+    "damage": 3,
+    "survive": 2,
+    "utility": 1
   },
   {
     "id": "Rell",
